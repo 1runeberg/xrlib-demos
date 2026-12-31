@@ -30,8 +30,12 @@ builds reuse Docker's cache. Packages are exported into each demo's build folder
 To build one demo, add `--build-arg DEMO=demo-02_displayxr`. Add
 `--build-arg BUILD_ENTRY=standalone` to configure directly from the demo.
 
-The GitHub **SteamOS ARM64** workflow uses the same Dockerfile on an ARM64
-runner and uploads the deployment archive.
+To run the demo tests, add `--build-arg XRLIB_DEMOS_BUILD_TESTS=ON` and use
+the default repo root build. When building all three demos, the tests run
+once with InputXR. The test binaries aren't included in the packages.
+
+The GitHub **SteamOS ARM64** workflow runs the tests on an ARM64 runner
+before uploading the deployment archive.
 
 ## Build directly on Linux ARM64
 

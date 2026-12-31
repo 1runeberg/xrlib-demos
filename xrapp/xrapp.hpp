@@ -1,14 +1,8 @@
-/* 
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+/*
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
-*/
+ */
 
 
 #include <iostream>
@@ -16,11 +10,26 @@
 
 #include <xrlib.hpp>
 #include <xrlib/ext/system_properties.hpp>			// Provides system property/hardware inspection capabilities
+
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 #include <xrlib/ext/KHR/visibility_mask.hpp> 		// Stencil out portions of the eye textures that will never be visible to the user
+#endif
+
+#ifndef EXCLUDE_EXT_HAND_TRACKING
 #include <xrlib/ext/EXT/hand_tracking.hpp>			// Handle hand tracking
+#endif
+
+#ifndef EXCLUDE_FB_PASSTHROUGH
 #include <xrlib/ext/FB/passthrough.hpp>				// Handle pass through
+#endif
+
+#ifndef EXCLUDE_FB_TRIANGLE_MESH
 #include <xrlib/ext/FB/triangle_mesh.hpp>			// Handle pass through - for projecting passthrough feed to a mesh
+#endif
+
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
 #include <xrlib/ext/FB/display_refresh_rate.hpp>	// Handle display refresh rate, useful for consistent anims across devices
+#endif
 
 // Helper classes
 #include <xrlib/thread_pool.hpp>			 // Provides thread pool management. Will need to run on a system with MIN_THREAD_CAP threads
@@ -81,6 +90,7 @@ namespace xrapp
 			const uint32_t unTextureFaceCount = 1, 
 			const uint32_t unTextureMipCount = 1 );
 
+#ifndef EXCLUDE_EXT_HAND_TRACKING
 		XrResult InitHandTracking( void *pNextLeft, void *pNextRight );
 
 		XrResult InitHandTracking( XrHandJointSetEXT leftHandJointSet, XrHandJointSetEXT rightHandJointSet );
@@ -89,8 +99,11 @@ namespace xrapp
 								   void *pNextLeft = nullptr,
 								   XrHandJointSetEXT rightHandJointSet = XR_HAND_JOINT_SET_DEFAULT_EXT,
 								   void *pNextRight = nullptr );
+#endif
 
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		XrResult InitPassthrough( void* pOtherInfo = nullptr );
+#endif
 
 		XrResult CreateMainRenderPass();
 		
@@ -113,13 +126,26 @@ namespace xrapp
 		CSession *GetSession() { return m_pXrSession.get(); }
 		CStereoRender *GetRender() { return m_pRender.get(); }
 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 		KHR::CVisibilityMask *GetVisMask() { return m_pVisMask.get(); }
+#endif
 		bool BUseVisVMask() { return m_pRender && m_pRender->GetUseVisMask(); }
 
+#ifndef EXCLUDE_EXT_HAND_TRACKING
 		EXT::CHandTracking *GetHandTracking() { return m_pHandTracking.get(); }
+#endif
+
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		FB::CPassthrough *GetPassthrough() { return m_pPassthrough.get(); }
+#endif
+
+#ifndef EXCLUDE_FB_TRIANGLE_MESH
 		FB::CTriangleMesh *GetTriangleMesh() { return m_pTriangleMesh.get(); }
+#endif
+
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
 		FB::CDisplayRefreshRate *GetDisplayRate() { return m_pDisplayRate.get(); }
+#endif
 
 		std::vector< CPlane2D * > vecMasks;
 
@@ -157,11 +183,25 @@ namespace xrapp
 		std::unique_ptr< CSession > m_pXrSession = nullptr;
 		std::unique_ptr< CStereoRender > m_pRender = nullptr;
 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 		std::unique_ptr< KHR::CVisibilityMask > m_pVisMask = nullptr;
+#endif
+
+#ifndef EXCLUDE_EXT_HAND_TRACKING
 		std::unique_ptr< EXT::CHandTracking > m_pHandTracking = nullptr;
+#endif
+
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		std::unique_ptr< FB::CPassthrough > m_pPassthrough = nullptr;
+#endif
+
+#ifndef EXCLUDE_FB_TRIANGLE_MESH
 		std::unique_ptr< FB::CTriangleMesh > m_pTriangleMesh = nullptr;
+#endif
+
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
 		std::unique_ptr< FB::CDisplayRefreshRate > m_pDisplayRate = nullptr;
+#endif
 
 	};
 

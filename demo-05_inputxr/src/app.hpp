@@ -137,7 +137,9 @@ namespace app
 				uint32_t leftBladeMateriaDataId = 0;
 				uint32_t rightBladeMateriaDataId = 0;
 				std::vector< SMaterialUBO * > vecMaterialData;
-			}gamestate;
+
+				void CycleRenderMode();
+			} gamestate;
 
 			std::unique_ptr< CInput > pInput = nullptr;
 			SAction* pHapticAction = nullptr;

@@ -1,14 +1,8 @@
-/* 
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+/*
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
-*/
+ */
 
 
 #include <xrapp.hpp>
@@ -78,22 +72,31 @@ namespace xrapp
 		XR_RETURN_ON_ERROR( m_pXrSession->Init( settings ) );
 
 		// Setup supported extensions
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 		if ( m_pXrInstance->IsExtensionEnabled( XR_KHR_VISIBILITY_MASK_EXTENSION_NAME ) )
 			m_pVisMask = std::make_unique< KHR::CVisibilityMask >( m_pXrInstance->GetXrInstance() );
+#endif
 
+#ifndef EXCLUDE_EXT_HAND_TRACKING
 		if ( m_pXrInstance->IsExtensionEnabled( XR_EXT_HAND_TRACKING_EXTENSION_NAME ) )
 			m_pHandTracking = std::make_unique< EXT::CHandTracking >( m_pXrInstance->GetXrInstance() );
+#endif
 
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		if ( m_pXrInstance->IsExtensionEnabled( XR_FB_PASSTHROUGH_EXTENSION_NAME ) )
 		{
 			m_pPassthrough = std::make_unique< FB::CPassthrough >( m_pXrInstance->GetXrInstance() );
 		}
+#endif
 
+#ifndef EXCLUDE_FB_TRIANGLE_MESH
 		if ( m_pXrInstance->IsExtensionEnabled( XR_FB_TRIANGLE_MESH_EXTENSION_NAME ) )
 		{
 			m_pTriangleMesh = std::make_unique< FB::CTriangleMesh >( m_pXrInstance->GetXrInstance() );
 		}
+#endif
 
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
 		if ( m_pXrInstance->IsExtensionEnabled( XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME ) )
 		{
 			m_pDisplayRate = std::make_unique< FB::CDisplayRefreshRate >( m_pXrInstance->GetXrInstance() );
@@ -112,6 +115,8 @@ namespace xrapp
 				LogInfo( m_pXrInstance->GetAppName(), "Current refresh rate: %f", m_pDisplayRate->GetCurrentRefreshRate( xrSession ) );
 			}
 		}
+#endif
+
 		return XR_SUCCESS;
 	}
 
@@ -135,6 +140,7 @@ namespace xrapp
 		return XR_SUCCESS;
 	}
 
+#ifndef EXCLUDE_EXT_HAND_TRACKING
 	XrResult XrApp::InitHandTracking( XrHandJointSetEXT leftHandJointSet, XrHandJointSetEXT rightHandJointSet )
 	{
 		if ( !m_pHandTracking )
@@ -161,8 +167,9 @@ namespace xrapp
 
 		return m_pHandTracking->Init( m_pXrSession->GetXrSession(), leftHandJointSet, pNextLeft, rightHandJointSet, pNextRight );
 	}
+#endif
 
-
+#ifndef EXCLUDE_FB_PASSTHROUGH
 	XrResult XrApp::InitPassthrough( void *pOtherInfo )
 	{ 
 		if ( !m_pPassthrough )
@@ -170,10 +177,15 @@ namespace xrapp
 
 		return m_pPassthrough->Init( m_pXrSession->GetXrSession(), m_pXrInstance.get(), pOtherInfo );
 	}
+#endif
 
 	XrResult XrApp::CreateMainRenderPass() 
 	{ 
-		return m_pRender->CreateRenderPass( mainRenderPass, ( GetVisMask() != nullptr ) ); 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
+		return m_pRender->CreateRenderPass( mainRenderPass, GetVisMask() != nullptr );
+#else
+		return m_pRender->CreateRenderPass( mainRenderPass, false );
+#endif
 	}
 
 	VkResult XrApp::CreatePipeline_VisMask( const std::vector< std::string > &vecVertexShaders, const std::vector< std::string > &vecFragmentShaders )
@@ -217,6 +229,7 @@ namespace xrapp
 
 	void XrApp::CreateVismasks()
 	{
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 		if ( m_pVisMask == nullptr )
 			return;
 
@@ -241,6 +254,7 @@ namespace xrapp
 			k_Right,
 			XrVisibilityMaskTypeKHR::XR_VISIBILITY_MASK_TYPE_HIDDEN_TRIANGLE_MESH_KHR );
 		vecMasks.back()->InitBuffers();		
+#endif
 	}
 
 	void XrApp::ProcessEvents_SessionState( XrEventDataBaseHeader &xrEventDataBaseheader ) 
@@ -279,6 +293,7 @@ namespace xrapp
 
 	bool XrApp::ProcessEvents_Vismasks( XrEventDataBaseHeader &xrEventDataBaseheader ) 
 	{ 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 		if ( xrEventDataBaseheader.type == XR_TYPE_EVENT_DATA_VISIBILITY_MASK_CHANGED_KHR && GetVisMask() && vecMasks.size() == 2 )
 		{
 			GetVisMask()->UpdateVisMaskShortIndices(
@@ -303,12 +318,14 @@ namespace xrapp
 
 			return true;
 		}
+#endif
 
 		return false;
 	}
 
 	void XrApp::ProcessEvents_DisplayRateChanged( XrEventDataBaseHeader &xrEventDataBaseheader ) 
 	{ 
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
 		if ( !m_pDisplayRate )
 			return;
 
@@ -316,7 +333,7 @@ namespace xrapp
 		{
 			LogInfo( m_pXrInstance->GetAppName(), "Refresh rate changed to: %f", m_pDisplayRate->GetCurrentRefreshRate( m_pXrSession->GetXrSession() ) );
 		}
-
+#endif
 	}
 
 	void XrApp::ActionCallback_Debug( SAction *pAction, uint32_t unActionStateIndex ) 

@@ -77,6 +77,27 @@ and `inputxr`.
 Executables, libraries and runtime assets are
 copied into each demo's `bin/` folder.
 
+### Run the tests
+
+Desktop builds with xrvk include [Catch2](https://github.com/catchorg/Catch2)
+tests for input, passthrough, scene updates and the bundled assets. You don't
+need a headset or an active OpenXR runtime.
+
+After building the demos, run this from the repo root.
+
+```sh
+ctest --test-dir build -C Release --output-on-failure
+```
+
+- `demo-logic-tests` includes hand tracking and passthrough tests when those extensions are enabled
+- `demo-asset-tests` checks the models, textures, animations and lighting used by InputXR and GLTFXR
+
+Set `XRLIB_DEMOS_TEST_LOGIC` or `XRLIB_DEMOS_TEST_ASSETS` to `OFF` in CMake
+to skip either target. Use `-DXRLIB_DEMOS_BUILD_TESTS=OFF` to skip both.
+
+CMake downloads Catch2 if it isn't already available. For an offline build,
+set `FETCHCONTENT_SOURCE_DIR_CATCH2` to your local Catch2 source folder.
+
 ### Run a demo
 
 Set up your device's OpenXR runtime, then run the executable from its `bin/`

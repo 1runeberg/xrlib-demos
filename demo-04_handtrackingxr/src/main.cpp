@@ -1,17 +1,12 @@
-/* 
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+/*
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
-*/
+ */
 
 
 #include <app.hpp>
+#include "joint_indicators.hpp"
 #include <xrlib/ext/EXT/hand_tracking.hpp>
 
 #ifdef XR_USE_PLATFORM_ANDROID
@@ -143,34 +138,16 @@ int main( int argc, char *argv[] )
 
 				// Submit task for left hand joints
 				auto leftHandUpdateFuture = pThreadPool->SubmitTask(
-					[ pApp = pApp.get(), pHandtracking = pHandtracking.get(), &debugIndicator, &jointLocations ]()
+					[ debugIndicator, &jointLocations ]()
 					{
-						// Process left hand joints
-						for ( size_t i = 0; i < XR_HAND_JOINT_COUNT_EXT; i++ )
-						{
-							if ( jointLocations.leftJointLocations[ i ].locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT )
-							{
-								debugIndicator->instances[ i ].pose = jointLocations.leftJointLocations[ i ].pose;
-								debugIndicator->ResetScale( jointLocations.leftJointLocations[ i ].radius, i );
-							}
-						}
+						UpdateJointIndicators( debugIndicator->instances, XR_HAND_LEFT_EXT, jointLocations.leftJointLocations );
 					} );
 
 				// Submit task for right hand joints
 				auto rightHandUpdateFuture = pThreadPool->SubmitTask(
-					[ pApp = pApp.get(), pHandtracking = pHandtracking.get(), &debugIndicator, &jointLocations ]()
+					[ debugIndicator, &jointLocations ]()
 					{
-						// Process right hand joints
-						for ( size_t i = 0; i < XR_HAND_JOINT_COUNT_EXT; i++ )
-						{
-							if ( jointLocations.rightJointLocations[ i ].locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT )
-							{
-								// Offset by XR_HAND_JOINT_COUNT_EXT to store right hand instances after left hand
-								size_t rightHandIndex = i + XR_HAND_JOINT_COUNT_EXT;
-								debugIndicator->instances[ rightHandIndex ].pose = jointLocations.rightJointLocations[ i ].pose;
-								debugIndicator->ResetScale( jointLocations.rightJointLocations[ i ].radius, rightHandIndex );
-							}
-						}
+						UpdateJointIndicators( debugIndicator->instances, XR_HAND_RIGHT_EXT, jointLocations.rightJointLocations );
 					} );
 
 				// Wait for both hand updates to complete

@@ -1,17 +1,12 @@
-/* 
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+/*
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
-*/
+ */
 
 
 #include <xrapp.hpp>
+#include <passthrough_frame.hpp>
 #include <xrlib/ext/FB/passthrough.hpp>
 
 #ifdef XR_USE_PLATFORM_ANDROID
@@ -50,7 +45,9 @@ int main( int argc, char *argv[] )
 	std::vector< const char * > vecAPILayers;
 	std::vector< const char * > vecRequiredExtensions = { 
 		XR_KHR_VULKAN_ENABLE_EXTENSION_NAME, 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 		XR_KHR_VISIBILITY_MASK_EXTENSION_NAME,
+#endif
 		XR_FB_PASSTHROUGH_EXTENSION_NAME,			// Passthrough extension our app will use
 		XR_FB_TRIANGLE_MESH_EXTENSION_NAME };		// Optional, used to project to passthrough to a mesh, not shown in this demo
 
@@ -187,20 +184,7 @@ int main( int argc, char *argv[] )
 		if ( pApp->GetSession()->GetState() >= XR_SESSION_STATE_READY )
 		{
 			// (13.3.1) Add passthrough layers
-			if ( pPassthrough->IsActive() )
-			{
-				pApp->pRenderInfo->state.compositionLayerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT | XR_COMPOSITION_LAYER_CORRECT_CHROMATIC_ABERRATION_BIT | XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
-				pApp->pRenderInfo->state.clearValues[ 0 ].color = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-
-                if( pApp->pRenderInfo->state.preAppFrameLayers.empty() )
-				    pPassthrough->GetCompositionLayers( pApp->pRenderInfo->state.preAppFrameLayers, false );
-			} 
-			else
-			{
-				pApp->pRenderInfo->state.compositionLayerFlags = 0;
-				pApp->pRenderInfo->state.clearValues[ 0 ].color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-			}
-			
+			SetPassthroughFrame( pApp->pRenderInfo->state, pPassthrough.get() );
 
 			// (13.3.2) Render frame
 			pApp->GetRender()->RenderFrame( pApp->mainRenderPass, pApp->pRenderInfo.get(), pApp->vecMasks );

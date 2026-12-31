@@ -1,17 +1,12 @@
-/* 
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+/*
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
-*/
+ */
 
 
 #include <app.hpp>
+#include <passthrough_frame.hpp>
 
 namespace app
 {
@@ -61,12 +56,18 @@ namespace app
 		std::vector< const char * > vecAPILayers;
 		std::vector< const char * > vecRequiredExtensions = {
 			XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 			XR_KHR_VISIBILITY_MASK_EXTENSION_NAME,
+#endif
 			ValveFrame::k_pccExtensionName,
+#ifndef EXCLUDE_FB_PASSTHROUGH
 			XR_FB_PASSTHROUGH_EXTENSION_NAME,	  // Passthrough extension our app will use
 			XR_FB_TRIANGLE_MESH_EXTENSION_NAME,	  // Optional, used to project to passthrough to a mesh, not shown in this demo
-			XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME // Display refresh rate for consistent animations across devices
-			}; 
+#endif
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
+			XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, // Display refresh rate for consistent animations across devices
+#endif
+		};
 
 		// (2) Initialize openxr instance
 		if ( !XR_UNQUALIFIED_SUCCESS( InitInstance( vecRequiredExtensions, vecAPILayers ) ) )
@@ -86,6 +87,7 @@ namespace app
             #endif
 
 
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		// (4) Initialize FB Passthrough
 		if ( GetPassthrough() )
 		{
@@ -106,6 +108,7 @@ namespace app
                     return EXIT_FAILURE;
                     #endif
 		}
+#endif
 
 		// (5) Initialize renderer
 		if ( !XR_UNQUALIFIED_SUCCESS( InitRender( { VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB }, { VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT } ) ) )
@@ -137,7 +140,7 @@ namespace app
 	void App::CreateGraphicsPipelines()
 	{
 		// (1) Vismask
-		if ( m_pVisMask )
+		if ( BUseVisVMask() )
 			CreatePipeline_VisMask( defaultShaders.vismaskVertexShaders, defaultShaders.vismaskFragmentShaders );
 
 		// (2) Pipeline for primitives
@@ -451,20 +454,13 @@ namespace app
 	{
 		if ( GetSession()->GetState() >= XR_SESSION_STATE_READY )
 		{
-			// Set up state before submitting to render thread
-			if ( GetPassthrough() && GetPassthrough()->IsActive() )
-			{
-				pRenderInfo->state.compositionLayerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT | XR_COMPOSITION_LAYER_CORRECT_CHROMATIC_ABERRATION_BIT | XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
-				pRenderInfo->state.clearValues[ 0 ].color = { { 0.0f, 0.0f, 0.0f, 0.0f } };
 
-                if( pRenderInfo->state.preAppFrameLayers.empty() )
-				    GetPassthrough()->GetCompositionLayers( pRenderInfo->state.preAppFrameLayers, false );
-			}
-			else
-			{
-				pRenderInfo->state.compositionLayerFlags = 0;
-				pRenderInfo->state.clearValues[ 0 ].color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-			}
+			// Set up state before submitting to render thread
+#ifndef EXCLUDE_FB_PASSTHROUGH
+			SetPassthroughFrame( pRenderInfo->state, GetPassthrough() );
+#else
+			SetOpaqueFrame( pRenderInfo->state );
+#endif
 
 			// Submit actual render work to render thread
 			return GetRender()->StartRenderFrame( pRenderInfo.get() );
@@ -476,63 +472,6 @@ namespace app
 	void App::EndRenderFrame() 
 	{ 
 		GetRender()->EndRenderFrame( mainRenderPass, pRenderInfo.get(), vecMasks ); 
-	}
-
-	bool App::ScaleBlade( XrVector3f &outScale, float inputValue, float refreshRate, float scaleSpeed ) 
-	{
-		if ( refreshRate <= 0.0f )
-			return false;
-
-		// Set scale parameters
-		const float k_minScale = 0.005f;
-		const float k_maxScale = 0.04f;
-		const float k_deadzone = 0.4f;		// Center deadzone threshold
-		const float k_deadzoneRange = 0.1f; // Size of deadzone range
-
-		// Ensure that we always go back to min scale
-		if ( inputValue < 0.01f )
-		{
-			outScale.z = k_minScale;
-			return false;
-		}
-
-		// Ensure that we always expand to max scale
-		if ( inputValue > 0.9f )
-		{
-			outScale.z = k_maxScale;
-			return true;
-		}
-
-		// Convert input value to a -1 to 1 range with deadzone
-		float scaleFactor = 0.0f;
-		if ( inputValue > k_deadzone + k_deadzoneRange )
-		{
-			// Map 0.5 to 1.0 range to 0 to 1
-			scaleFactor = ( inputValue - ( k_deadzone + k_deadzoneRange ) ) / ( 1.0f - ( k_deadzone + k_deadzoneRange ) );
-		}
-		else if ( inputValue < k_deadzone - k_deadzoneRange )
-		{
-			// Map 0.0 to 0.3 range to -1 to 0
-			scaleFactor = -1.0f * ( 1.0f - ( inputValue / ( k_deadzone - k_deadzoneRange ) ) );
-		}
-
-		// Calculate scale change based on input value
-		float fps = 1000.0f / refreshRate;
-		float scaleChange = scaleSpeed * fps * scaleFactor;
-
-		// Set scale
-		float newScale = outScale.z + scaleChange;
-
-		// Set scale min max limits
-		if ( newScale < k_minScale )
-			newScale = k_minScale;
-		else if ( newScale > k_maxScale )
-			newScale = k_maxScale;
-
-		// Update scale
-		outScale.z= newScale;
-
-		return true;
 	}
 
 	void App::ActionCallback_SetControllerActive( SAction *pAction, uint32_t unActionStateIndex ) const
@@ -570,8 +509,12 @@ namespace app
 		{
 			XrVector3f &scale = unActionStateIndex == 0 ? assets.pBladeLeft->instances[ 0 ].scale : assets.pBladeRight->instances[ 0 ].scale;
 
-			float displayRate =
-				GetDisplayRate() ? GetDisplayRate()->GetCurrentRefreshRate( GetSession()->GetXrSession() ) : 72.0f;
+			float displayRate = 72.0f;
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
+			if ( GetDisplayRate() )
+				displayRate = GetDisplayRate()->GetCurrentRefreshRate( GetSession()->GetXrSession() );
+#endif
+
 			bool isScaling = ScaleBlade( scale, state.currentState, displayRate );
 
 			if ( isScaling && pHapticAction )
@@ -584,66 +527,14 @@ namespace app
 		// Update button visibility
 		bool &bState = unActionStateIndex == 0 ? assets.pButtonBottomLeft->isVisible : assets.pButtonBottomRight->isVisible;
 		bState = pAction->vecActionStates[ unActionStateIndex ].stateBoolean.currentState;
-		
+
+		if ( !bState )
+			return;
+
 		// Cycle through render mode and tone mapping functions
-		if ( pAction->vecActionStates[ unActionStateIndex ].stateBoolean.currentState )
-		{
-			if ( gamestate.currentRenderMode != ERenderMode::PBR )
-			{
-				switch ( gamestate.currentRenderMode )
-				{
-					case ERenderMode::Unlit:
-						gamestate.currentRenderMode = ERenderMode::BlinnPhong;
-						break;
-					case ERenderMode::BlinnPhong:
-						gamestate.currentRenderMode = ERenderMode::PBR;
-						gamestate.currentToneMapper = ETonemapOperator::None;
-
-						pRenderInfo->pSceneLighting->tonemapping.setRenderMode( gamestate.currentRenderMode );
-						pRenderInfo->pSceneLighting->tonemapping.setTonemapOperator( gamestate.currentToneMapper );
-
-						return;
-						break;
-					case ERenderMode::PBR:
-					default:
-						gamestate.currentRenderMode = ERenderMode::Unlit;
-						break;
-				}
-			}
-
-			if ( gamestate.currentRenderMode == ERenderMode::PBR )
-			{
-				switch ( gamestate.currentToneMapper )
-				{
-					case ETonemapOperator::None:
-						gamestate.currentToneMapper = ETonemapOperator::Reinhard;
-						break;
-					case ETonemapOperator::Reinhard:
-						gamestate.currentToneMapper = ETonemapOperator::ACES;
-						break;
-					case ETonemapOperator::ACES:
-						gamestate.currentToneMapper = ETonemapOperator::KHRNeutral;
-						break;
-					case ETonemapOperator::KHRNeutral:
-						gamestate.currentToneMapper = ETonemapOperator::Uncharted2;
-						break;
-					case ETonemapOperator::Uncharted2:
-						gamestate.currentToneMapper = ETonemapOperator::None;
-						gamestate.currentRenderMode = ERenderMode::Unlit;
-
-						pRenderInfo->pSceneLighting->tonemapping.setRenderMode( gamestate.currentRenderMode );
-						pRenderInfo->pSceneLighting->tonemapping.setTonemapOperator( gamestate.currentToneMapper );
-
-						return;
-						break;
-					default:
-						break;
-				}
-			}
-
-			pRenderInfo->pSceneLighting->tonemapping.setRenderMode( gamestate.currentRenderMode );
-			pRenderInfo->pSceneLighting->tonemapping.setTonemapOperator( gamestate.currentToneMapper );
-		}
+		gamestate.CycleRenderMode();
+		pRenderInfo->pSceneLighting->tonemapping.setRenderMode( gamestate.currentRenderMode );
+		pRenderInfo->pSceneLighting->tonemapping.setTonemapOperator( gamestate.currentToneMapper );
 	}
 
 	void App::ActionCallback_TogglePassthrough( SAction *pAction, uint32_t unActionStateIndex ) 
@@ -652,6 +543,7 @@ namespace app
 		bool &bState = unActionStateIndex == 0 ? assets.pButtonTopLeft->isVisible : assets.pButtonTopRight->isVisible;
 		bState = pAction->vecActionStates[ unActionStateIndex ].stateBoolean.currentState;
 
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		// Switch between the night sky and passthrough, the grid floor stays in both
 		if ( bState )
 		{	
@@ -661,6 +553,7 @@ namespace app
 			else if ( GetPassthrough() )
 				GetPassthrough()->Stop();
 		}
+#endif
 	}
 
 	void App::ActionHaptic( SAction *pAction, uint32_t unActionStateIndex ) const

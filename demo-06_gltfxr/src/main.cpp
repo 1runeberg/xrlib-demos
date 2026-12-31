@@ -1,4 +1,6 @@
-/* Copyright 2026 Rune Berg. Licensed under Apache 2.0
+/*
+ * Copyright 2026 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
  * gltfxr: static and animated PBR glTF models in passthrough
  */
@@ -13,6 +15,7 @@
 #include "load_indicator.hpp"
 #include "load_log.hpp"
 #include "model_retirement.hpp"
+#include "models.hpp"
 #include "panel_hover.hpp"
 #include "panel_input.hpp"
 #include "performance_panel.hpp"
@@ -119,13 +122,6 @@ namespace
 		}
 	};
 
-	struct SModelEntry
-	{
-		std::string name, file, textures;
-		float scale = 1.f;
-		XrQuaternionf orientation { 0, 0, 0, 1 }; // Display orientation, applied before measuring the model's height
-	};
-
 	// Demo placement and playback (xrvk owns animation and skinning)
 	struct SModelPlayback
 	{
@@ -185,15 +181,7 @@ namespace
 		SRenderResources &resources;
 		const SPipelines &pipelines;
 		SLoadLog &log;
-		std::vector< SModelEntry > models {
-			{ "Damaged Helmet", "PreparedHelmet/DamagedHelmet.glb", "PreparedHelmet/textures" },
-			{ "Fox", "PreparedFox/Fox.glb", "PreparedFox/textures", .8f },
-			{ "BrainStem", "PreparedBrainStem/BrainStem.glb", "PreparedBrainStem/textures" },
-			{ "Flight Helmet", "PreparedFlightHelmet/FlightHelmet.gltf", "PreparedFlightHelmet/textures" },
-
-			// Palm towards the viewer with the fingers up
-			{ "SteamVR Glove", "PreparedSteamVRGlove/steamvr_glove_l.glb", "PreparedSteamVRGlove/textures", .85f, { -.5f, .5f, .5f, .5f } },
-			{ "Saber Hilt", "PreparedSaber/Saber.gltf", "PreparedSaber/textures" } };
+		std::vector< SModelEntry > models = DemoModels();
 		SPanelScroll scroll, animationScroll;
 		SPanelHover hover;
 		SModelPlayback playback;

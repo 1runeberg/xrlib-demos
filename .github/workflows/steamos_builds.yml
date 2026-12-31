@@ -18,9 +18,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build packages
+      - name: Run demo tests and build packages
         run: |
           docker build --platform linux/arm64 --target packages \
+            --build-arg XRLIB_DEMOS_BUILD_TESTS=ON \
             --output type=local,dest=. \
             -f platforms/steamos/Dockerfile .
 
