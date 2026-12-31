@@ -1,5 +1,5 @@
-# Copyright 2026 Rune Berg
-# Licensed under Apache 2.0
+# Copyright 2026 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+# Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 # SPDX-License-Identifier: Apache-2.0
 
 set(STEAMOS_PROJECT "" CACHE STRING "Demo to build for SteamOS ARM64")
@@ -10,3 +10,16 @@ if(NOT STEAMOS_PROJECT IN_LIST STEAMOS_DEMOS)
 endif()
 
 add_subdirectory("${STEAMOS_PROJECT}")
+
+# Run the demo tests with the selected SteamOS build
+include(CMakeDependentOption)
+cmake_dependent_option(XRLIB_DEMOS_BUILD_TESTS "Build demo tests" OFF "ENABLE_XRVK AND NOT CMAKE_CROSSCOMPILING" OFF)
+
+if(XRLIB_DEMOS_BUILD_TESTS OR EXISTS "${CMAKE_CURRENT_BINARY_DIR}/tests/CTestTestfile.cmake")
+    get_target_property(XRLIB_ROOT xrlib SOURCE_DIR)
+    set(XRLIB_THIRD_PARTY "${XRLIB_ROOT}/third_party")
+    include("${CMAKE_CURRENT_LIST_DIR}/demo_features.cmake")
+
+    enable_testing()
+    add_subdirectory(tests)
+endif()

@@ -1,5 +1,5 @@
-# Copyright 2026 Rune Berg
-# Licensed under Apache 2.0
+# Copyright 2026 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+# Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 # SPDX-License-Identifier: Apache-2.0
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
@@ -10,6 +10,11 @@ get_filename_component(APP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 get_filename_component(DEMOS_ROOT "${APP_ROOT}/.." ABSOLUTE)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(ENABLE_XRVK "Compile xrvk" ON)
+if(NOT ENABLE_XRVK AND NOT APP_NAME STREQUAL "checkxr")
+    message(FATAL_ERROR "${APP_NAME} requires ENABLE_XRVK=ON")
+endif()
 
 if(NOT TARGET xrlib)
     set(XRLIB_SOURCE "${DEMOS_ROOT}/xrlib" CACHE PATH "xrlib source repo")
@@ -28,8 +33,7 @@ if(NOT TARGET xrlib)
     endforeach()
 
     set(BUILD_AS_STATIC OFF CACHE BOOL "Build xrlib as a shared library" FORCE)
-    set(BUILD_SHADERS ON CACHE BOOL "Compile shaders" FORCE)
-    set(ENABLE_XRVK ON CACHE BOOL "Compile xrvk" FORCE)
+    set(BUILD_SHADERS ${ENABLE_XRVK} CACHE BOOL "Compile shaders" FORCE)
     set(ENABLE_RENDERDOC OFF CACHE BOOL "Enable RenderDoc" FORCE)
     set(ENABLE_VULKAN_DEBUG OFF CACHE BOOL "Enable Vulkan debugging" FORCE)
     set(DYNAMIC_LOADER OFF CACHE BOOL "Embed the OpenXR loader in xrlib" FORCE)
@@ -43,6 +47,7 @@ if(NOT TARGET xrlib)
 endif()
 
 get_target_property(XRLIB_ROOT xrlib SOURCE_DIR)
+include("${DEMOS_ROOT}/cmake/demo_features.cmake")
 
 file(GLOB APP_SOURCES CONFIGURE_DEPENDS "${APP_ROOT}/src/*.cpp")
 if(APP_NAME STREQUAL "inputxr")

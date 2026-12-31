@@ -29,15 +29,30 @@ COPY platforms/steamos/ platforms/steamos/
 
 ARG DEMO=all
 ARG BUILD_ENTRY=root
-RUN set -eu; \
+ARG XRLIB_DEMOS_BUILD_TESTS=OFF
+
+# Run the tests once with InputXR when building all three packages
+RUN --mount=type=bind,source=tests,target=/workspace/tests \
+    --mount=type=bind,source=.github/scripts,target=/workspace/.github/scripts \
+    --mount=type=bind,source=demo-04_handtrackingxr/src,target=/workspace/demo-04_handtrackingxr/src \
+    --mount=type=bind,source=demo-06_gltfxr/src,target=/workspace/demo-06_gltfxr/src \
+    --mount=type=bind,source=demo-06_gltfxr/assets/bin,target=/workspace/demo-06_gltfxr/assets/bin \
+    set -eu; \
+    if [ "$XRLIB_DEMOS_BUILD_TESTS" = ON ] && [ "$BUILD_ENTRY" != root ]; then \
+        echo "Demo tests require BUILD_ENTRY=root" >&2; exit 1; \
+    fi; \
     case "$DEMO" in \
         all) demos="demo-01_checkxr demo-02_displayxr demo-05_inputxr" ;; \
         demo-01_checkxr|demo-02_displayxr|demo-05_inputxr) demos="$DEMO" ;; \
         *) echo "Unsupported demo: $DEMO" >&2; exit 1 ;; \
     esac; \
     for demo in $demos; do \
+        tests=OFF; \
+        if [ "$DEMO" != all ] || [ "$demo" = demo-05_inputxr ]; then \
+            tests="$XRLIB_DEMOS_BUILD_TESTS"; \
+        fi; \
         case "$BUILD_ENTRY" in \
-            root) source=.; set -- "-DSTEAMOS_PROJECT=$demo" ;; \
+            root) source=.; set -- "-DSTEAMOS_PROJECT=$demo" "-DXRLIB_DEMOS_BUILD_TESTS=$tests" ;; \
             standalone) source="$demo"; set -- ;; \
             *) echo "Unsupported build entry: $BUILD_ENTRY" >&2; exit 1 ;; \
         esac; \
@@ -45,6 +60,9 @@ RUN set -eu; \
         cmake -S "$source" -B "$build" -DSTEAMOS_ARM64=ON \
             "$@" -DCMAKE_BUILD_TYPE=Release; \
         cmake --build "$build" --parallel 4; \
+        if [ "$tests" = ON ]; then \
+            python3 .github/scripts/run_demo_tests.py "$build" Release full; \
+        fi; \
         cmake --install "$build" --component SteamOS --prefix "/deploy/$build/deploy"; \
     done
 

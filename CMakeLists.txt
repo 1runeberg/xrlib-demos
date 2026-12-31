@@ -1,13 +1,7 @@
 # xrlib demos
-# Copyright 2024-26 Rune Berg
-# https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
-# Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+# Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+# Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 # SPDX-License-Identifier: Apache-2.0
-# 
-# This work is the next iteration of OpenXRProvider (v1, v2)
-# OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
-# OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
-# v1 & v2 licensed under MIT: https://opensource.org/license/mit
 
 
 cmake_minimum_required(VERSION 3.28 FATAL_ERROR)
@@ -82,6 +76,11 @@ if(VISIONOS)
     include(cmake/visionos.cmake)
 endif()
 
+# We don't need shaders if we're only building checkxr
+if(NOT ENABLE_XRVK)
+    set(BUILD_SHADERS OFF)
+endif()
+
 add_subdirectory("${XRLIB_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/xrlib")
 
 set(XRLIB_ROOT "${XRLIB_SOURCE}")
@@ -101,20 +100,31 @@ set(XRVK_MODELS_BIN "${XRLIB_ROOT}/res/models/bin")
 set(OPENXR_ROOT "${XRLIB_THIRD_PARTY}/openxr")
 set(OPENXR_INCLUDE "${OPENXR_ROOT}/include")
 
+
+###############
+# BUILD DEMOS #
+###############
+
+include(cmake/demo_features.cmake)
+
 # List of demos
 set(DEMOS
-        "demo-01_checkxr"
-        "demo-02_displayxr"
-        "demo-03_passthroughxr"
-	    "demo-04_handtrackingxr"
-        "demo-05_inputxr"
-        "demo-06_gltfxr"
-    )
+    demo-01_checkxr
+    demo-02_displayxr
+    demo-03_passthroughxr
+    demo-04_handtrackingxr
+    demo-05_inputxr
+    demo-06_gltfxr
+)
 
-# Add all demos to project
 if(ANDROID)
-    # Only build current project in Android, defined in build.gradle (cmakeArgs)
-    add_subdirectory("${ANDROID_PROJECT}")
+
+    # Only build the current Android project defined in build.gradle (cmakeArgs)
+    if(NOT ANDROID_PROJECT IN_LIST DEMOS)
+        message(FATAL_ERROR "Set ANDROID_PROJECT to one of ${DEMOS}")
+    endif()
+
+    set(DEMOS "${ANDROID_PROJECT}")
     message("Android project to build: ${ANDROID_PROJECT}")
 elseif(VISIONOS)
     set(VISIONOS_PROJECT "" CACHE STRING "Demo to build for visionOS")
@@ -126,14 +136,53 @@ elseif(VISIONOS)
 
     add_subdirectory("${VISIONOS_PROJECT}")
     message(STATUS "visionOS project to build: ${VISIONOS_PROJECT}")
-else()
-    foreach(DEMO ${DEMOS})
-        add_subdirectory("${DEMO}")
-    endforeach()
+    return()
 endif()
+
+# Add the demos we can build with the selected xrlib options
+foreach(DEMO IN LISTS DEMOS)
+    if(NOT ENABLE_XRVK AND NOT DEMO STREQUAL "demo-01_checkxr")
+        set(REQUIRES "ENABLE_XRVK=ON")
+    elseif(EXCLUDE_EXT_HAND_TRACKING AND DEMO STREQUAL "demo-04_handtrackingxr")
+        set(REQUIRES "EXCLUDE_EXT_HAND_TRACKING=OFF")
+    elseif(EXCLUDE_FB_PASSTHROUGH AND (DEMO STREQUAL "demo-03_passthroughxr" OR
+           (ANDROID AND DEMO STREQUAL "demo-06_gltfxr")))
+        set(REQUIRES "EXCLUDE_FB_PASSTHROUGH=OFF and EXCLUDE_FB_TRIANGLE_MESH=OFF")
+    else()
+        add_subdirectory("${DEMO}")
+        continue()
+    endif()
+
+    if(ANDROID)
+        message(FATAL_ERROR "${DEMO} requires ${REQUIRES}")
+    endif()
+
+    message(STATUS "Skipping ${DEMO} (requires ${REQUIRES})")
+endforeach()
 
 # Set startup app
 if(MSVC)
-    set_property (DIRECTORY PROPERTY VS_STARTUP_PROJECT "inputxr")
-    message("Startup project for VS set to: inputxr")
+    if(TARGET inputxr)
+        set(STARTUP_APP inputxr)
+    else()
+        set(STARTUP_APP checkxr)
+    endif()
+
+    set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ${STARTUP_APP})
+    message("Startup project for VS set to: ${STARTUP_APP}")
+endif()
+
+
+###############
+# BUILD TESTS #
+###############
+
+# Build tests by default when building the demos on their own with xrvk
+include(CMakeDependentOption)
+cmake_dependent_option(XRLIB_DEMOS_BUILD_TESTS "Build demo tests" ${PROJECT_IS_TOP_LEVEL} "ENABLE_XRVK AND NOT CMAKE_CROSSCOMPILING AND NOT ANDROID" OFF)
+
+# If we turn tests off, update the CMake options and clear the previous tests from CTest
+if(XRLIB_DEMOS_BUILD_TESTS OR EXISTS "${CMAKE_CURRENT_BINARY_DIR}/tests/CTestTestfile.cmake")
+    enable_testing()
+    add_subdirectory(tests)
 endif()

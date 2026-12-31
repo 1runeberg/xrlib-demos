@@ -1,13 +1,7 @@
 /*
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- *
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
  */
 
 #include <chrono>
@@ -16,8 +10,11 @@
 #include <thread>
 
 #include <xrlib.hpp>
-#include <xrlib/ext/KHR/visibility_mask.hpp> // Stencil out portions of the eye textures that will never be visible to the user
 #include <xrvk/render.hpp>					 // We'll use xrlib's built-in vulkan renderer
+
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
+#include <xrlib/ext/KHR/visibility_mask.hpp> // Stencil out portions of the eye textures that will never be visible to the user
+#endif
 
 #ifdef XR_USE_PLATFORM_VISIONOS
 	#include "../visionos/visionos_app_bridge.h"
@@ -74,11 +71,14 @@ int main( int argc, char *argv[] )
 		XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
 #endif
 	};
+
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 	std::vector< const char * > vecOptionalExtensions = { XR_KHR_VISIBILITY_MASK_EXTENSION_NAME };
 
 	// (3) Probe optional extensions, instance creation checks the required ones
 	if ( XR_SUCCEEDED( pXrInstance->RemoveUnsupportedExtensions( vecOptionalExtensions ) ) )
 		vecRequiredExtensions.insert( vecRequiredExtensions.end(), vecOptionalExtensions.begin(), vecOptionalExtensions.end() );
+#endif
 
 	// (4) Now we're ready to initialize an openxr instance
 	std::vector< const char * > vecAPILayers;
@@ -113,12 +113,14 @@ int main( int argc, char *argv[] )
 		return xrlib::ExitApp( EXIT_FAILURE );
 #endif
 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 	// (6) Handle extensions
 	std::unique_ptr< KHR::CVisibilityMask > pVisMask = nullptr;
 	if ( pXrInstance->IsExtensionEnabled( XR_KHR_VISIBILITY_MASK_EXTENSION_NAME ) )
 	{
 		pVisMask = std::make_unique< KHR::CVisibilityMask >( pXrInstance->GetXrInstance() );
 	}
+#endif
 
 	// (7) Set texture formats our app's renderer will use
 	VkFormat vkFormatColor = (VkFormat) pXrSession->SelectColorTextureFormat( { VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB } );
@@ -149,7 +151,11 @@ int main( int argc, char *argv[] )
 
 	// (9) Create main render pass
 	VkRenderPass renderPass = VK_NULL_HANDLE;
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 	pRender->CreateRenderPass( renderPass, pVisMask != nullptr );
+#else
+	pRender->CreateRenderPass( renderPass, false );
+#endif
 
 	// (10) Create graphics pipelines to use for rendering
 	//     We'll use 2 if visibility mask is supported by the openxr runtime
@@ -191,6 +197,8 @@ int main( int argc, char *argv[] )
 
 	// (10.3) Setup vis mask
 	std::vector< CPlane2D * > vecMasks;
+
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 	if ( pVisMask )
 	{
 
@@ -217,6 +225,7 @@ int main( int argc, char *argv[] )
 			XrVisibilityMaskTypeKHR::XR_VISIBILITY_MASK_TYPE_HIDDEN_TRIANGLE_MESH_KHR );
 		vecMasks.back()->InitBuffers();
 	}
+#endif
 
 	// (11) Setup the scene to render
 
@@ -283,6 +292,7 @@ int main( int argc, char *argv[] )
 				}
 			}
 
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 			if ( xrEventDataBaseheader.type == XR_TYPE_EVENT_DATA_VISIBILITY_MASK_CHANGED_KHR && pVisMask && vecMasks.size() == 2 )
 			{
 				pVisMask->UpdateVisMaskShortIndices(
@@ -305,6 +315,7 @@ int main( int argc, char *argv[] )
 					XrVisibilityMaskTypeKHR::XR_VISIBILITY_MASK_TYPE_HIDDEN_TRIANGLE_MESH_KHR );
 				vecMasks.at( 1 )->InitBuffers();
 			}
+#endif
 		}
 
 		if ( pXrSession->GetState() == XR_SESSION_STATE_STOPPING && bRunning )

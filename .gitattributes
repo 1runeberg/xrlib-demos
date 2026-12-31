@@ -1,0 +1,2 @@
+# Keep the file sizes in the prepared model manifests on Windows
+demo-*/assets/bin/**/*.gltf text eol=lf

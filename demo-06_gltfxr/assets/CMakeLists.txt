@@ -1,5 +1,8 @@
 # gltfxr asset preprocessing (host tools only)
-# Copyright 2026 Rune Berg. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+# Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+# SPDX-License-Identifier: Apache-2.0
+
 cmake_minimum_required(VERSION 3.28)
 project(gltfxr_assets LANGUAGES C CXX)
 

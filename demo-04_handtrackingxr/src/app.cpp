@@ -1,18 +1,12 @@
-
-/* 
- * Copyright 2024-26 Rune Berg
- * https://github.com/1runeberg | http://runeberg.io | https://runeberg.social | https://www.youtube.com/@1RuneBerg
- * Licensed under Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+/*
+ * Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+ * Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This work is the next iteration of OpenXRProvider (v1, v2)
- * OpenXRProvider (v1): Released 2021 -  https://github.com/1runeberg/OpenXRProvider
- * OpenXRProvider (v2): Released 2022 - https://github.com/1runeberg/OpenXRProvider_v2/
- * v1 & v2 licensed under MIT: https://opensource.org/license/mit
-*/
+ */
 
 
 #include <app.hpp>
+#include <passthrough_frame.hpp>
 
 namespace app
 {
@@ -46,11 +40,18 @@ namespace app
 		std::vector< const char * > vecAPILayers;
 		std::vector< const char * > vecRequiredExtensions = {
 			XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
+#ifndef EXCLUDE_KHR_VISIBILITY_MASK
 			XR_KHR_VISIBILITY_MASK_EXTENSION_NAME,
+#endif
 			XR_EXT_HAND_TRACKING_EXTENSION_NAME,		// Handtracking extension
-			XR_FB_PASSTHROUGH_EXTENSION_NAME,			// Passthrough extension our app will use
+#ifndef EXCLUDE_FB_PASSTHROUGH
+			XR_FB_PASSTHROUGH_EXTENSION_NAME,
+			XR_FB_TRIANGLE_MESH_EXTENSION_NAME,
+#endif
+#ifndef EXCLUDE_FB_DISPLAY_REFRESH
 			XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME,  // Display refresh rate, for consistent animations across devices
-			XR_FB_TRIANGLE_MESH_EXTENSION_NAME };		// Optional, used to project to passthrough to a mesh, not shown in this demo
+#endif
+		};
 
 		// (2) Initialize openxr instance
 		if ( !XR_UNQUALIFIED_SUCCESS( InitInstance( vecRequiredExtensions, vecAPILayers ) ) )
@@ -69,6 +70,7 @@ namespace app
             return EXIT_FAILURE;
             #endif
 
+#ifndef EXCLUDE_FB_PASSTHROUGH
 		// (4) Initialize FB Passthrough
 		if ( GetPassthrough() )
 		{
@@ -92,7 +94,7 @@ namespace app
 			// (5.3) Start passthrough
 			GetPassthrough()->Start();
 		}
-
+#endif
 
 		// (5) Initialize renderer
 		if ( !XR_UNQUALIFIED_SUCCESS( InitRender( { VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB }, { VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT } ) ) )
@@ -143,20 +145,13 @@ namespace app
 	{
 		if ( GetSession()->GetState() >= XR_SESSION_STATE_READY )
 		{
-			// Set up state before submitting to render thread
-			if ( GetPassthrough() && GetPassthrough()->IsActive() )
-			{
-				pRenderInfo->state.compositionLayerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT | XR_COMPOSITION_LAYER_CORRECT_CHROMATIC_ABERRATION_BIT | XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
-				pRenderInfo->state.clearValues[ 0 ].color = { { 0.0f, 0.0f, 0.0f, 0.0f } };
 
-                if( pRenderInfo->state.preAppFrameLayers.empty() )
-                    GetPassthrough()->GetCompositionLayers( pRenderInfo->state.preAppFrameLayers, false );
-			}
-			else
-			{
-				pRenderInfo->state.compositionLayerFlags = 0;
-				pRenderInfo->state.clearValues[ 0 ].color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-			}
+			// Set up state before submitting to render thread
+#ifndef EXCLUDE_FB_PASSTHROUGH
+			SetPassthroughFrame( pRenderInfo->state, GetPassthrough() );
+#else
+			SetOpaqueFrame( pRenderInfo->state );
+#endif
 
 			// Submit actual render work to render thread
 			return GetRender()->StartRenderFrame( pRenderInfo.get() );
@@ -173,7 +168,7 @@ namespace app
 	void App::CreateGraphicsPipelines() 
 	{ 
 		// Vismask
-		if ( m_pVisMask )
+		if ( BUseVisVMask() )
 			CreatePipeline_VisMask( defaultShaders.vismaskVertexShaders, defaultShaders.vismaskFragmentShaders );
 
 		// App graphics pipelines
