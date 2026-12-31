@@ -147,7 +147,7 @@ def write_svg(path, *layers):
     path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">\n<defs>{"".join(defs)}</defs>\n' + '\n'.join(body) + '\n</svg>\n')
 
 LICENSE = '''    <!--
-      Copyright 2024-26 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
+      Copyright 2024-27 Rune Berg (http://runeberg.io | https://github.com/1runeberg)
       Licensed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
       SPDX-License-Identifier: Apache-2.0
     -->

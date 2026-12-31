@@ -43,7 +43,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## Rune Berg: modifications
 
 ```text
-Copyright (c) 2026 Rune Berg
+Copyright (c) 2026-27 Rune Berg
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification,
